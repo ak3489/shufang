@@ -1,18 +1,10 @@
 import wenkaiUrl from './assets/fonts/LXGWWenKaiGB-Regular.woff2?url'
-import banShuUrl from './assets/fonts/HongLeiBanShuJianTi-2.woff2?url'
-import xingShuUrl from './assets/fonts/HongLeiXingShuJianTi-2.woff2?url'
-import hanChanUrl from './assets/fonts/YunFengHanChanTi-2.woff2?url'
-import jingLongUrl from './assets/fonts/YunFengJingLongXingShu-2.woff2?url'
 
 const FALLBACK = '"Songti SC", "SimSun", "Noto Serif SC", "Times New Roman", serif'
 const STORAGE_KEY = 'yunxiu:reader-font'
 
 export const READER_FONTS = [
   { id: 'wenkai', name: '霞鹜文楷', note: '楷体 · 1.6 MB', family: 'LXGW WenKai', url: wenkaiUrl },
-  { id: 'banshu', name: '鸿雷板书简体', note: '板书体 · 5 MB', family: 'HongLei BanShu', url: banShuUrl },
-  { id: 'xingshu', name: '鸿雷行书简体', note: '行书 · 5 MB', family: 'HongLei XingShu', url: xingShuUrl },
-  { id: 'hanchan', name: '云峰寒蝉体', note: '手写体 · 2.6 MB', family: 'YunFeng HanChan', url: hanChanUrl },
-  { id: 'jinglong', name: '云峰惊龙行书', note: '行书 · 2.5 MB', family: 'YunFeng JingLong', url: jingLongUrl },
   { id: 'song', name: '系统宋体', note: '本机字体 · 不下载', family: null, url: null }
 ]
 
