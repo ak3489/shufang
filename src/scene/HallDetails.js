@@ -3,7 +3,8 @@ import * as THREE from 'three'
 
 
 
-function pillar(scene, x, z) {
+// 托柱立在书柜顶冠上，从柜顶一直顶到梁下，不再占用地面走道。
+function upperColumn(scene, x, z, baseY = 4.52) {
   const { wood, woodLight, woodDark, redWood, brass, carving } = scene.mats
   const cylinder = (top, bottom, height, material, y, sides = 20) => {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, height, sides), material)
@@ -13,33 +14,41 @@ function pillar(scene, x, z) {
     scene.world.add(mesh)
     return mesh
   }
-  cylinder(0.57, 0.63, 0.24, woodDark, 0.12, 12)
-  cylinder(0.50, 0.54, 0.19, woodLight, 0.32, 12)
-  cylinder(0.42, 0.48, 0.12, brass, 0.45, 12)
-  const column = cylinder(0.36, 0.41, 7.55, redWood, 4.27, 24)
+  // 柱础压在书柜顶冠上。
+  cylinder(0.50, 0.56, 0.16, woodDark, baseY + 0.08, 12)
+  cylinder(0.46, 0.50, 0.12, woodLight, baseY + 0.22, 12)
+  cylinder(0.41, 0.45, 0.10, brass, baseY + 0.33, 12)
+  const shaftHeight = 1.45
+  const shaftY = baseY + 0.38 + shaftHeight / 2
+  const column = cylinder(0.36, 0.40, shaftHeight, redWood, shaftY, 24)
   const uv = column.geometry.attributes.uv
   for (let i = 0; i < uv.count; i++) {
     const u = uv.getX(i), v = uv.getY(i)
-    uv.setXY(i, u * 1.1, v * 3)
+    uv.setXY(i, u * 1.1, v * 2)
   }
-  for (const y of [0.58, 1.02, 6.96, 7.14]) cylinder(0.415, 0.415, 0.055, brass, y, 24)
-  cylinder(0.48, 0.4, 0.25, wood, 7.36)
-  cylinder(0.39, 0.39, 0.42, woodDark, 6.66, 24)
-  for (const y of [6.44, 6.88]) cylinder(0.405, 0.405, 0.035, woodLight, y, 24)
+  const capY = baseY + 0.38 + shaftHeight
+  for (const y of [capY - 0.06, capY - 0.42]) cylinder(0.405, 0.405, 0.055, brass, y, 24)
+  // 斗与柱头。
+  cylinder(0.39, 0.39, 0.34, woodDark, capY + 0.17, 24)
+  for (const y of [capY + 0.02, capY + 0.32]) cylinder(0.405, 0.405, 0.035, woodLight, y, 24)
   for (let i = 0; i < 12; i++) {
     const a = i * Math.PI / 6
     const around = (angle, y) => [x + Math.sin(angle) * 0.397, y, z + Math.cos(angle) * 0.397]
-    const points = [around(a, 6.84), around(a + 0.18, 6.66), around(a, 6.48), around(a - 0.18, 6.66)]
+    const points = [around(a, capY + 0.28), around(a + 0.18, capY + 0.17), around(a, capY + 0.06), around(a - 0.18, capY + 0.17)]
     for (let j = 0; j < 4; j++) scene.roundBeam(scene.world, points[j], points[(j + 1) % 4], 0.012, woodLight, 6)
   }
+  cylinder(0.42, 0.38, 0.14, woodLight, capY + 0.42, 24)
+  cylinder(0.49, 0.46, 0.12, brass, capY + 0.55, 24)
+  cylinder(0.50, 0.42, 0.18, wood, capY + 0.68, 24)
+  // 叠斗托梁，顶到天花梁下。
   for (let tier = 0; tier < 4; tier++) {
-    const y = 7.53 + tier * 0.16
+    const y = capY + 0.92 + tier * 0.16
     scene.box(0.95 + tier * 0.34, 0.13, 0.48 + tier * 0.12, tier % 2 ? woodLight : wood, x, y, z)
     scene.box(0.48 + tier * 0.12, 0.13, 0.95 + tier * 0.34, tier % 2 ? wood : woodLight, x, y + 0.04, z)
   }
-  scene.box(1.9, 0.09, 0.9, carving, x, 8.12, z)
+  scene.box(1.9, 0.09, 0.9, carving, x, capY + 1.60, z)
   for (const side of [-1, 1]) {
-    const brace = scene.box(0.92, 0.16, 0.22, woodLight, x + side * 0.48, 7.42, z)
+    const brace = scene.box(0.92, 0.16, 0.22, woodLight, x + side * 0.48, capY + 0.82, z)
     brace.rotation.z = side * 0.48
   }
 }
@@ -116,10 +125,9 @@ export function addHallDetails(scene) {
   scene.mats.lanternGlow = new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.13,
     blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
   scene.sharedMaterials.add(scene.mats.lanternGlow)
-  for (const x of [-7.5, 7.5]) {
-    for (const z of [-9.1, -2.5, 4.4]) pillar(scene, x * 1.22, z)
+  for (const x of [-4.4, 4.4]) {
+    for (const z of [4.0, -2.6, -9.2]) upperColumn(scene, x, z)
   }
-  lantern(scene, 0, 5.35, 4.8, 1.7)
   for (const z of [-2.2, -10.2]) lantern(scene, 0, 5.9, z, 1.35)
   for (const x of [-9.35, 9.35]) {
     for (const z of [-10, -4.5, 1, 6.5]) lantern(scene, x, 4.42, z, 0.78)

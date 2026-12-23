@@ -1652,9 +1652,6 @@ export class LibraryScene {
     }
     if (Math.abs(x + 3.9) < 1.55 && Math.abs(z - 10) < 1.65) return
     if (Math.abs(x - 3.9) < 1.65 && Math.abs(z - 9.3) < 0.65) return
-    for (const px of [-9.15, 9.15]) {
-      for (const pz of [-9.1, -2.5, 4.4]) if (Math.hypot(x - px, z - pz) < 0.65) return
-    }
     position.set(x, ROOM.eye, z)
     this.needsRender = true
   }

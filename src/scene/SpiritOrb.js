@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 
-// 灵珠悬于正厅入口中轴上空，脚下只留聚灵阵，不落地、不挡路。
-const PEARL_Y = 3.95
-const ORB_Z = 6.9
+// 灵珠悬在正厅中轴原来那盏大宫灯的位置上，脚下只留聚灵阵，不落地、不挡路。
+const PEARL_Y = 5.15
+const ORB_Z = 4.8
 
 const coreVertex = `
   varying vec3 vLocal;
@@ -49,9 +49,12 @@ const coreFragment = `
     float cloud = noise(q * 1.4 + vec3(0.0, t * 0.13, 0.0));
     cloud = cloud * 0.6 + noise(q * 2.7 - vec3(t * 0.10, 0.4, t * 0.04)) * 0.4;
     // Luminous veins drifting through the cloud.
-    float phase = q.y * 6.2 + q.x * 2.4 + cloud * 4.4 - t * 0.36;
+    float phase = q.y * 6.2 + q.x * 2.4 + cloud * 4.4 - t * 0.42;
     float vein = pow(max(0.0, 1.0 - abs(sin(phase))), 9.0);
     float veinFine = pow(max(0.0, 1.0 - abs(sin(phase * 0.53 + 1.4 + t * 0.11))), 16.0);
+    // Slow swirling galaxy ribbon and scattered star sparkles.
+    float spiral = 0.5 + 0.5 * sin(q.y * 7.0 + q.x * 5.0 - cloud * 6.0 + t * 0.5);
+    float sparkle = pow(max(0.0, noise(q * 6.5 + vec3(t * 0.18, 0.0, -t * 0.14)) - 0.5) * 2.0, 7.0);
     // Deep teal abyss, moon-jade body, bright heart.
     float heart = pow(facing, 1.6);
     vec3 abyss = vec3(0.004, 0.03, 0.06);
@@ -61,12 +64,14 @@ const coreFragment = `
     vec3 col = mix(abyss, jade, smoothstep(0.22, 0.92, cloud + (1.0 - facing) * 0.35));
     col = mix(col, aqua, clamp(vein * (0.35 + 0.65 * heart), 0.0, 1.0) * 0.85);
     col += gold * veinFine * (0.20 + 0.22 * uGlow) * (0.35 + 0.65 * heart);
-    col += vec3(0.82, 0.98, 0.95) * pow(cloud, 3.0) * heart * 0.85;
+    col += vec3(0.82, 0.98, 0.95) * pow(cloud, 3.0) * heart * 0.95;
+    col += vec3(0.62, 0.95, 1.0) * pow(spiral, 6.0) * heart * (0.30 + 0.20 * uGlow);
+    col += vec3(1.0, 0.98, 0.92) * sparkle * (1.6 + 1.2 * uGlow) * (0.4 + 0.6 * heart);
     // Faint spectral sheen near the rim, like thin ice.
     float sheen = pow(1.0 - facing, 2.4) * (0.45 + 0.55 * cloud);
-    vec3 spectrum = mix(vec3(0.48, 0.88, 1.0), vec3(0.80, 0.66, 1.0), 0.5 + 0.5 * sin(cloud * 8.0 + q.x * 2.0 + t * 0.1));
-    col += spectrum * sheen * 0.26;
-    col += vec3(0.90, 1.0, 0.98) * heart * (0.38 + 0.28 * uGlow);
+    vec3 spectrum = mix(vec3(0.48, 0.88, 1.0), vec3(0.80, 0.66, 1.0), 0.5 + 0.5 * sin(cloud * 8.0 + q.x * 2.0 + t * 0.2));
+    col += spectrum * sheen * 0.34;
+    col += vec3(0.90, 1.0, 0.98) * heart * (0.42 + 0.30 * uGlow);
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -84,6 +89,7 @@ const glassVertex = `
 
 const glassFragment = `
   uniform float uGlow;
+  uniform float uTime;
   varying vec3 vNormal;
   varying vec3 vView;
   void main() {
@@ -91,12 +97,14 @@ const glassFragment = `
     float ndv = clamp(dot(n, v), 0.0, 1.0);
     float fres = pow(1.0 - ndv, 2.0);
     float rim = pow(1.0 - ndv, 2.8);
-    // Ice-moon rim with a touch of lilac and warm gold.
+    // Ice-moon rim with a slowly drifting lilac and warm gold sheen.
     vec3 tint = mix(vec3(0.30, 0.78, 0.78), vec3(0.86, 0.94, 1.0), fres);
-    tint = mix(tint, vec3(0.78, 0.68, 0.98), smoothstep(0.45, 1.0, ndv) * 0.35);
+    float shift = 0.5 + 0.5 * sin(uTime * 0.55 + ndv * 3.2 + n.y * 2.4);
+    tint = mix(tint, vec3(0.78, 0.68, 0.98), shift * 0.42);
+    tint = mix(tint, vec3(1.0, 0.90, 0.72), (1.0 - shift) * 0.16 * fres);
     vec3 col = tint * fres * (0.85 + 0.25 * uGlow);
     col += vec3(0.40, 0.86, 0.84) * pow(ndv, 2.6) * 0.08;
-    float alpha = clamp(0.035 + rim * (0.50 + 0.12 * uGlow) + fres * 0.10, 0.0, 0.9);
+    float alpha = clamp(0.035 + rim * (0.50 + 0.12 * uGlow + 0.06 * shift) + fres * 0.10, 0.0, 0.9);
     gl_FragColor = vec4(col, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -104,6 +112,7 @@ const glassFragment = `
 
 const glowFragment = `
   uniform float uGlow;
+  uniform float uTime;
   varying vec3 vNormal;
   varying vec3 vView;
   void main() {
@@ -111,12 +120,16 @@ const glowFragment = `
     float rim = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.2);
     vec3 l1 = normalize(vec3(-0.42, 0.72, 0.72));
     vec3 l2 = normalize(vec3(0.74, -0.28, 0.52));
-    float s1 = pow(max(dot(n, normalize(l1 + v)), 0.0), 190.0);
-    float s2 = pow(max(dot(n, normalize(l2 + v)), 0.0), 46.0);
+    vec3 l3 = normalize(vec3(0.12, 0.94, 0.32));
+    float twinkle = 0.72 + 0.28 * sin(uTime * 2.3);
+    float s1 = pow(max(dot(n, normalize(l1 + v)), 0.0), 190.0) * twinkle;
+    float s2 = pow(max(dot(n, normalize(l2 + v)), 0.0), 46.0) * (0.7 + 0.3 * sin(uTime * 1.4 + 1.7));
+    float s3 = pow(max(dot(n, normalize(l3 + v)), 0.0), 320.0) * (0.6 + 0.4 * sin(uTime * 3.1 + 0.4));
     vec3 col = vec3(0.34, 0.86, 0.82) * rim * (0.52 + 0.25 * uGlow);
     col += vec3(0.78, 0.98, 0.98) * rim * rim * 0.55;
-    col += vec3(1.0, 0.98, 0.92) * s1 * 1.7;
-    col += vec3(0.78, 0.74, 1.0) * s2 * 0.35;
+    col += vec3(1.0, 0.98, 0.92) * s1 * 1.8;
+    col += vec3(0.78, 0.74, 1.0) * s2 * 0.4;
+    col += vec3(1.0, 0.92, 0.78) * s3 * 1.5;
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -144,6 +157,25 @@ const pointsVertex = `
     float tw = 0.5 + 0.5 * sin(uTime * 1.6 + aPhase);
     vTwinkle = 0.25 + 0.75 * tw;
     gl_PointSize = aSize * (420.0 / max(1.0, -mv.z)) * (0.85 + 0.35 * tw);
+    gl_Position = projectionMatrix * mv;
+  }`
+
+const rainVertex = `
+  attribute float aPhase;
+  attribute float aRadius;
+  attribute float aSize;
+  uniform float uTime;
+  uniform float uBoost;
+  varying float vTwinkle;
+  void main() {
+    float fall = fract(uTime * 0.16 + aPhase);
+    float angle = aPhase * 6.2831 + uTime * 0.45 + fall * 5.0;
+    float r = aRadius * (0.32 + fall * 1.15);
+    vec3 p = vec3(cos(angle) * r, mix(0.1, -4.85, fall), sin(angle) * r);
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    float fade = smoothstep(0.0, 0.14, fall) * (1.0 - smoothstep(0.72, 1.0, fall));
+    vTwinkle = fade * (0.55 + 0.45 * sin(uTime * 4.5 + aPhase * 30.0)) * (0.75 + 0.25 * uBoost);
+    gl_PointSize = aSize * (420.0 / max(1.0, -mv.z));
     gl_Position = projectionMatrix * mv;
   }`
 
@@ -444,14 +476,14 @@ export function createSpiritOrb(scene) {
 
   // 冰璃外壳与边缘流光。
   const glassMaterial = new THREE.ShaderMaterial({
-    uniforms: { uGlow: { value: 0 } },
+    uniforms: { uGlow: { value: 0 }, uTime: { value: 0 } },
     vertexShader: glassVertex, fragmentShader: glassFragment,
     transparent: true, depthWrite: false
   })
   const glass = add(new THREE.SphereGeometry(0.52, 72, 48), glassMaterial, pearl)
   glass.renderOrder = 3
   const glowMaterial = new THREE.ShaderMaterial({
-    uniforms: { uGlow: { value: 0 } },
+    uniforms: { uGlow: { value: 0 }, uTime: { value: 0 } },
     vertexShader: glassVertex, fragmentShader: glowFragment,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
   })
@@ -476,39 +508,17 @@ export function createSpiritOrb(scene) {
     ribbon.renderOrder = 2
   }
 
-  // 星盘金环：三圈错落倾斜的细环，环上各带两颗流珠。
-  const orbits = []
-  const orbitSpecs = [
-    { radius: 0.67, color: '#ffe9b8', opacity: 0.62, tiltX: 1.18, tiltZ: 0.24, speed: 0.34, bead: '#fff4d3' },
-    { radius: 0.83, color: '#b9f7ea', opacity: 0.42, tiltX: -0.96, tiltZ: -0.52, speed: -0.26, bead: '#d8fffa' },
-    { radius: 0.99, color: '#d9d0ff', opacity: 0.3, tiltX: 0.56, tiltZ: 1.02, speed: 0.2, bead: '#eee8ff' }
-  ]
-  for (const spec of orbitSpecs) {
-    const tilt = new THREE.Group()
-    tilt.rotation.set(spec.tiltX, 0, spec.tiltZ)
-    pearl.add(tilt)
-    const material = new THREE.MeshBasicMaterial({
-      color: spec.color, transparent: true, opacity: spec.opacity,
+  // 周而复始向外荡开的灵光波纹。
+  const pulseRings = []
+  for (let i = 0; i < 4; i++) {
+    const material = new THREE.SpriteMaterial({
+      map: glowTexture, color: i % 2 ? '#d9fff6' : '#e4dcff', transparent: true, opacity: 0,
       blending: THREE.AdditiveBlending, depthWrite: false
     })
-    const ring = add(new THREE.TorusGeometry(spec.radius, 0.0065, 6, 128), material, tilt)
-    ring.rotation.x = Math.PI / 2
-    ring.renderOrder = 5
-    const spin = new THREE.Group()
-    tilt.add(spin)
-    const beadMaterial = new THREE.SpriteMaterial({
-      map: glowTexture, color: spec.bead, transparent: true, opacity: 0.9,
-      blending: THREE.AdditiveBlending, depthWrite: false
-    })
-    for (let i = 0; i < 2; i++) {
-      const bead = new THREE.Sprite(beadMaterial)
-      bead.scale.setScalar(0.2)
-      const a = i * Math.PI
-      bead.position.set(Math.cos(a) * spec.radius, 0, Math.sin(a) * spec.radius)
-      bead.renderOrder = 5
-      spin.add(bead)
-    }
-    orbits.push({ spin, speed: spec.speed })
+    const sprite = new THREE.Sprite(material)
+    sprite.renderOrder = 1
+    pearl.add(sprite)
+    pulseRings.push({ sprite, material, offset: i / 4 })
   }
 
   // 月晕。
@@ -575,17 +585,18 @@ export function createSpiritOrb(scene) {
     })
   }
 
-  // 灵光尘与星屑，带逐粒明灭。
-  const motes = (count, minR, maxR, minSize, maxSize, color, opacity, seed) => {
+  // 灵光尘与星屑，沿螺旋臂环绕并逐粒明灭。
+  const motes = (count, minR, maxR, minSize, maxSize, color, opacity, seed, arms = 3) => {
     const positions = []
     const phases = []
     const sizes = []
     let s = seed
     const rand = () => ((s = s * 16807 % 2147483647) - 1) / 2147483646
     for (let i = 0; i < count; i++) {
-      const angle = rand() * Math.PI * 2
-      const radius = minR + rand() * (maxR - minR)
-      positions.push(Math.cos(angle) * radius, (rand() - 0.5) * 1.5, Math.sin(angle) * radius)
+      const t = i / count
+      const radius = minR + t * (maxR - minR)
+      const angle = (i % arms) * Math.PI * 2 / arms + radius * 5.6 + (rand() - 0.5) * 0.6
+      positions.push(Math.cos(angle) * radius, (rand() - 0.5) * (0.55 + t), Math.sin(angle) * radius)
       phases.push(rand() * Math.PI * 2)
       sizes.push(minSize + rand() * (maxSize - minSize))
     }
@@ -606,8 +617,41 @@ export function createSpiritOrb(scene) {
     pearl.add(points)
     return { points, material }
   }
-  const moteDust = motes(64, 0.72, 1.45, 0.055, 0.095, '#d6fff3', 0.95, 21)
-  const sparkles = motes(26, 0.85, 1.7, 0.1, 0.16, '#ffedc4', 0.85, 57)
+  const moteDust = motes(66, 0.72, 1.48, 0.055, 0.095, '#d6fff3', 0.95, 21, 3)
+  const sparkles = motes(30, 0.85, 1.72, 0.1, 0.16, '#ffedc4', 0.85, 57, 2)
+
+  // 灵露：从珠身螺旋洒落、一路坠向地面聚灵阵的光点。
+  const rainCount = 32
+  let rainDust
+  {
+    const positions = [], phases = [], radii = [], sizes = []
+    let s = 733
+    const rand = () => ((s = s * 16807 % 2147483647) - 1) / 2147483646
+    for (let i = 0; i < rainCount; i++) {
+      positions.push(0, 0, 0)
+      phases.push(i / rainCount + (rand() - 0.5) * 0.02)
+      radii.push(0.16 + rand() * 0.5)
+      sizes.push(0.06 + rand() * 0.045)
+    }
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+    geometry.setAttribute('aPhase', new THREE.Float32BufferAttribute(phases, 1))
+    geometry.setAttribute('aRadius', new THREE.Float32BufferAttribute(radii, 1))
+    geometry.setAttribute('aSize', new THREE.Float32BufferAttribute(sizes, 1))
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 }, uBoost: { value: 0 }, uMap: { value: glowTexture },
+        uColor: { value: new THREE.Color('#e2fff7') }, uOpacity: { value: 0.9 }
+      },
+      vertexShader: rainVertex, fragmentShader: pointsFragment,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    })
+    const points = new THREE.Points(geometry, material)
+    points.frustumCulled = false
+    points.renderOrder = 2
+    pearl.add(points)
+    rainDust = { points, material }
+  }
 
   const light = new THREE.PointLight('#8ef0dc', 16, 12, 1.8)
   pearl.add(light)
@@ -628,8 +672,14 @@ export function createSpiritOrb(scene) {
       pearl.position.y = PEARL_Y + Math.sin(t * 0.72) * 0.075
       ribbons.rotation.y = t * 0.26
       ribbons.rotation.z = Math.sin(t * 0.35) * 0.1
-      for (const orbit of orbits) orbit.spin.rotation.y = t * orbit.speed
+      for (const ring of pulseRings) {
+        const p = (t * 0.22 + ring.offset) % 1
+        const scale = 1.2 + p * 3.4
+        ring.sprite.scale.set(scale, scale, 1)
+        ring.material.opacity = Math.min(1, p / 0.1) * Math.pow(1 - p, 2) * (0.28 + hovered * 0.1)
+      }
       beam.rotation.y = t * 0.055
+      arrayGroup.scale.setScalar(1 + Math.sin(t * 1.2) * 0.015)
       arrayOuter.rotation.y = t * 0.035
       arrayInner.rotation.y = -t * 0.07
       outerMaterial.opacity = 0.3 + pulse * 0.08 + hovered * 0.1
@@ -647,18 +697,24 @@ export function createSpiritOrb(scene) {
         petal.material.rotation = petal.baseRotation + t * petal.spin
       }
       for (const set of [moteDust, sparkles]) set.material.uniforms.uTime.value = t
-      moteDust.points.rotation.y = -t * 0.2
-      sparkles.points.rotation.y = t * 0.15
+      moteDust.points.rotation.y = -t * 0.28
+      sparkles.points.rotation.y = t * 0.22
       moteDust.points.position.y = Math.sin(t * 0.8) * 0.06
       sparkles.points.position.y = Math.cos(t * 0.6) * 0.08
+      rainDust.material.uniforms.uTime.value = t
+      rainDust.material.uniforms.uBoost.value = hovered
       coreMaterial.uniforms.uTime.value = t
       coreMaterial.uniforms.uGlow.value = hovered
       glassMaterial.uniforms.uGlow.value = hovered
+      glassMaterial.uniforms.uTime.value = t
       glowMaterial.uniforms.uGlow.value = hovered
+      glowMaterial.uniforms.uTime.value = t
       ribbonMaterial.opacity = 0.36 + pulse * 0.1 + hovered * 0.08
       light.intensity = 16 + hovered * 7 + pulse * 1.6
+      halo.scale.setScalar(2.0 + pulse * 0.12 + hovered * 0.2)
       halo.material.opacity = 0.38 + hovered * 0.12 + pulse * 0.06
       haloOuter.material.opacity = 0.15 + hovered * 0.06 + pulse * 0.04
+      halo.material.color.setHSL(0.47 + Math.sin(t * 0.35) * 0.05, 0.62, 0.82)
     }
   }
 }
